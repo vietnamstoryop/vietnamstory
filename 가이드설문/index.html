@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>나만의 가이드 찾기 | Find My Guide</title>
+  <style>
+    /* === 디자인 스타일 시작 === */
+    :root {
+      --vs-primary: #009688;       /* 메인 컬러 */
+      --vs-primary-light: #e0f2f1; /* 연한 배경 */
+      --vs-text: #333333;
+      --vs-gray: #f5f5f5;
+    }
+
+    #vs-survey-wrap {
+      max-width: 600px;
+      margin: 30px auto;
+      font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      overflow: hidden;
+      border: 1px solid #eee;
+    }
+
+    /* 상단 헤더 */
+    .vs-header {
+      background: var(--vs-primary);
+      padding: 25px 20px;
+      color: white;
+      text-align: center;
+    }
+    .vs-header h2 { margin: 0 0 5px 0; font-size: 1.4rem; }
+    .vs-header p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+
+    /* 진행바 */
+    .vs-progress-container {
+      background: #e0e0e0;
+      height: 6px;
+      width: 100%;
+    }
+    .vs-progress-bar {
+      height: 100%;
+      background: #ff9800; /* 진행바 포인트 컬러 (오렌지) */
+      width: 12.5%; /* 8단계 기준 */
+      transition: width 0.3s ease;
+    }
+
+    /* 컨텐츠 영역 */
+    .vs-body { padding: 30px 20px; }
+
+    /* 질문 단계 */
+    .vs-step { display: none; animation: fadeIn 0.4s ease-out; }
+    .vs-step.active { display: block; }
+    
+    .vs-q-tag {
+      display: inline-block;
+      background: var(--vs-primary-light);
+      color: var(--vs-primary);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    .vs-title { font-size: 1.25rem; font-weight: 700; color: var(--vs-text); margin-bottom: 20px; line-height: 1.4; }
+    .vs-desc { font-size: 0.9rem; color: #888; margin-top: -10px; margin-bottom: 20px; display: block;}
+
+    /* 선택지 카드 스타일 */
+    .vs-options { display: flex; flex-direction: column; gap: 12px; }
+    
+    .vs-opt-label {
+      position: relative;
+      padding: 18px 16px;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #fff;
+      display: flex;
+      align-items: center;
+    }
+    
+    .vs-opt-label:hover { background-color: #fafafa; border-color: var(--vs-primary); }
+    
+    .vs-input { position: absolute; opacity: 0; cursor: pointer; }
+    
+    /* 선택되었을 때 스타일 */
+    .vs-opt-label:has(.vs-input:checked) {
+      border: 2px solid var(--vs-primary);
+      background-color: var(--vs-primary-light);
+      padding: 17px 15px;
+    }
+    .vs-input:checked + .vs-opt-content .vs-opt-text-main {
+      color: var(--vs-primary);
+      font-weight: bold;
+    }
+
+    .vs-opt-content { width: 100%; }
+    .vs-opt-text-main { font-size: 1rem; display: block; margin-bottom: 4px; color: #333;}
+    .vs-opt-text-sub { font-size: 0.85rem; color: #888; display: block; line-height: 1.3; }
+
+    /* 버튼 영역 */
+    .vs-footer {
+      margin-top: 30px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .vs-btn {
+      padding: 14px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+    }
+    .vs-btn-prev { background: #f0f0f0; color: #666; max-width: 100px; }
+    .vs-btn-next { background: var(--vs-primary); color: white; }
+
+    .vs-textarea {
+      width: 100%; padding: 15px; border: 1px solid #ddd; border-radius: 8px;
+      min-height: 100px; font-family: inherit; resize: vertical; box-sizing: border-box;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    @media (max-width: 480px) {
+      #vs-survey-wrap { margin: 10px; border-radius: 0; box-shadow: none; border: none; }
+      .vs-header { border-radius: 12px 12px 0 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="vs-survey-wrap">
+  <div class="vs-header">
+    <h2>✈️ 나만의 가이드 찾기</h2>
+    <p>1분 취향 분석으로 인생 가이드를 만나세요</p>
+  </div>
+  <div class="vs-progress-container">
+    <div class="vs-progress-bar" id="vs-progress"></div>
+  </div>
+
+  <div class="vs-body">
+    <form id="vs-form">
+      
+      <div class="vs-step active" data-step="1">
+        <span class="vs-q-tag">Q1. 스타일 Style</span>
+        <div class="vs-title">선호하는 가이드 설명 스타일은?</div>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="radio" name="q1" value="역사·정보 중심/History & Info" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🎓 역사·정보 중심</span>
+              <span class="vs-opt-text-sub">배경지식과 의미를 깊이 있게 듣고 싶어요</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q1" value="재미·스토리 중심/Fun & Storytelling" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🗣 재미·스토리 중심</span>
+              <span class="vs-opt-text-sub">현지 에피소드 위주의 재미있는 설명이 좋아요</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q1" value="핵심만 간단히/Core Highlights Only" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">⏩ 설명은 핵심만</span>
+              <span class="vs-opt-text-sub">설명은 짧게, 우리끼리 자유로운 시간이 좋아요</span>
+            </div>
+          </label>
+        </div>
+        <div class="vs-footer"><button type="button" class="vs-btn vs-btn-next" onclick="goNext(1)">다음 Next ></button></div>
+      </div>
+
+      <div class="vs-step" data-step="2">
+        <span class="vs-q-tag">Q2. 연령대 Age</span>
+        <div class="vs-title">선호하는 가이드 연령대는?</div>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="radio" name="q2" value="2030 젊은 가이드/Young Energy" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🔥 2030 젊은 가이드</span>
+              <span class="vs-opt-text-sub">활기찬 에너지와 트렌디한 감각</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q2" value="4050 베테랑 가이드/Experienced Veteran" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🏅 4050 베테랑 가이드</span>
+              <span class="vs-opt-text-sub">풍부한 경험과 능숙한 케어</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q2" value="상관없음/No Preference" class="vs-input">
+            <div class="vs-opt-content"><span class="vs-opt-text-main">👌 상관없음 (스타일 우선)</span></div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(2)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(2)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="3">
+        <span class="vs-q-tag">Q3. 여행 테마 Theme</span>
+        <div class="vs-title">이번 여행의 '메인 테마'는?</div>
+        <span class="vs-desc">※ 가장 중요한 것 1~2개 선택</span>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q3" value="인생샷 투어/Photo Tour" class="vs-input" onchange="checkLimit(this, 2)">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">📸 인생샷 투어</span>
+              <span class="vs-opt-text-sub">유명 명소 + 사진 촬영 적극 지원</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q3" value="역사·문화 탐방/History & Culture" class="vs-input" onchange="checkLimit(this, 2)">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🏯 역사/문화 탐방</span>
+              <span class="vs-opt-text-sub">유적지, 박물관 등 깊이 있는 관람</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q3" value="현지 로컬 체험/Local Experience" class="vs-input" onchange="checkLimit(this, 2)">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🍜 현지 로컬 체험</span>
+              <span class="vs-opt-text-sub">시장, 골목, 야시장 등 현지 밀착형</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q3" value="여유와 힐링/Healing & Relax" class="vs-input" onchange="checkLimit(this, 2)">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🍃 여유와 힐링</span>
+              <span class="vs-opt-text-sub">관광 최소화, 풍경 감상 및 휴식</span>
+            </div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(3)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(3)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="4">
+        <span class="vs-q-tag">Q4. 가이드 역할 Leadership</span>
+        <div class="vs-title">원하는 가이드의 리더십은?</div>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="radio" name="q4" value="리더형/Leader Type" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🚩 리더형</span>
+              <span class="vs-opt-text-sub">일정과 동선을 주도적으로 이끌어 주세요</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q4" value="조력자형/Supporter Type" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🤝 조력자형</span>
+              <span class="vs-opt-text-sub">뒤에서 챙겨주시고 필요할 때만 도와주세요</span>
+            </div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(4)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(4)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="5">
+        <span class="vs-q-tag">Q5. 식사 취향 Dining</span>
+        <div class="vs-title">선호하는 식당 스타일은?</div>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="radio" name="q5" value="로컬 감성/Local Vibe" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🥘 찐 로컬 감성</span>
+              <span class="vs-opt-text-sub">현지인 맛집, 노포, 길거리 음식 도전!</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q5" value="쾌적·위생/Clean & AC" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🍽️ 쾌적함과 안정감</span>
+              <span class="vs-opt-text-sub">위생적이고 에어컨이 있는 깔끔한 식당</span>
+            </div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(5)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(5)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="6">
+        <span class="vs-q-tag">Q6. 동반자 Companion</span>
+        <div class="vs-title">함께하는 동반자는?</div>
+        <span class="vs-desc">(복수 선택 가능)</span>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q6" value="부모님/Parents" class="vs-input">
+            <div class="vs-opt-content"><span class="vs-opt-text-main">👪 부모님 동반</span></div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q6" value="자녀/Kids" class="vs-input">
+            <div class="vs-opt-content"><span class="vs-opt-text-main">👶 미취학/초등 자녀 동반</span></div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q6" value="보행약자/Disabled or Elderly" class="vs-input">
+            <div class="vs-opt-content"><span class="vs-opt-text-main">🦽 보행 약자 포함</span></div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="checkbox" name="q6" value="부부·친구/Couple or Friends" class="vs-input">
+            <div class="vs-opt-content"><span class="vs-opt-text-main">👫 부부/연인/친구</span></div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(6)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(6)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="7">
+        <span class="vs-q-tag">Q7. 체력/걷기 Energy</span>
+        <div class="vs-title">여행 체력 (걷기 강도)</div>
+        <div class="vs-options">
+          <label class="vs-opt-label">
+            <input type="radio" name="q7" value="튼튼함/Strong Energy" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🏃‍♂️ 튼튼해요!</span>
+              <span class="vs-opt-text-sub">구석구석 많이 걸어도 괜찮습니다</span>
+            </div>
+          </label>
+          <label class="vs-opt-label">
+            <input type="radio" name="q7" value="편안함/Prefer Vehicle" class="vs-input">
+            <div class="vs-opt-content">
+              <span class="vs-opt-text-main">🚗 더운 건 힘들어요</span>
+              <span class="vs-opt-text-sub">걷기는 줄이고 차량 이동을 선호합니다</span>
+            </div>
+          </label>
+        </div>
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(7)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" onclick="goNext(7)">다음 Next ></button>
+        </div>
+      </div>
+
+      <div class="vs-step" data-step="8">
+        <span class="vs-q-tag">Last. 마무리 Final Step</span>
+        <div class="vs-title">성함과 요청사항을 확인해주세요</div>
+        
+        <div style="margin-bottom:20px;">
+          <label style="display:block;margin-bottom:8px;font-weight:bold;color:var(--vs-primary);">👤 예약자 성함</label>
+          <input type="text" id="vs-name" class="vs-textarea" style="min-height:50px;" placeholder="예: 장주연">
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <label style="display:block;margin-bottom:8px;font-weight:bold;color:var(--vs-primary);">📝 기타 요청사항 (선택)</label>
+          <textarea id="vs-etc" class="vs-textarea" placeholder="예: 고수는 빼주세요, 기념일 여행입니다 등"></textarea>
+        </div>
+
+        <div class="vs-footer">
+          <button type="button" class="vs-btn vs-btn-prev" onclick="goPrev(8)">이전</button>
+          <button type="button" class="vs-btn vs-btn-next" style="background:#fee500; color:#3c1e1e;" onclick="goNext(8)">분석 완료 & 상담하기</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  let currentStep = 1;
+  const totalSteps = 8;
+  const KAKAO_CHAT_URL = "http://pf.kakao.com/_xgPxnxoV/chat"; 
+
+  function goNext(step) {
+    if (!validateStep(step)) { alert("항목을 선택하거나 성함을 입력해주세요."); return; }
+    if (step < totalSteps) {
+      document.querySelector(`.vs-step[data-step="${step}"]`).classList.remove('active');
+      currentStep = step + 1;
+      document.querySelector(`.vs-step[data-step="${currentStep}"]`).classList.add('active');
+      updateProgress();
+    } else {
+      submitSurvey();
+    }
+  }
+
+  function goPrev(step) {
+    document.querySelector(`.vs-step[data-step="${step}"]`).classList.remove('active');
+    currentStep = step - 1;
+    document.querySelector(`.vs-step[data-step="${currentStep}"]`).classList.add('active');
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const percent = (currentStep / totalSteps) * 100;
+    document.getElementById('vs-progress').style.width = percent + '%';
+  }
+
+  function checkLimit(el, limit) {
+    const checkedBoxes = document.querySelectorAll(`input[name="${el.name}"]:checked`);
+    if (checkedBoxes.length > limit) {
+      el.checked = false;
+      alert(`최대 ${limit}개까지만 선택 가능합니다.`);
+    }
+  }
+
+  function validateStep(step) {
+    if (step === 8) return document.getElementById('vs-name').value.trim() !== "";
+    const inputs = document.querySelectorAll(`.vs-step[data-step="${step}"] input`);
+    if (inputs.length === 0) return true;
+    return Array.from(inputs).some(input => input.checked);
+  }
+
+  function submitSurvey() {
+    const formData = new FormData(document.getElementById('vs-form'));
+    const userName = document.getElementById('vs-name').value;
+    const userEtc = document.getElementById('vs-etc').value || '없음';
+
+    let res = "[✈️ 가이드 취향 분석 / Guide Analysis]\n\n";
+    // 성함: 한 줄로 출력
+    res += `👤 Name : ${userName}님\n\n`;
+
+    const qm = [
+      { key: "q1", ko: "설명 스타일", en: "Explanation Style" },
+      { key: "q2", ko: "가이드 연령대", en: "Guide Age" },
+      { key: "q3", ko: "메인 테마", en: "Main Theme" },
+      { key: "q4", ko: "리더십 스타일", en: "Leadership Style" },
+      { key: "q5", ko: "식당 스타일", en: "Dining Style" },
+      { key: "q6", ko: "동반자", en: "Companion" },
+      { key: "q7", ko: "여행 체력", en: "Energy Level" }
+    ];
+
+    qm.forEach(item => {
+      const selected = formData.getAll(item.key);
+      if (selected.length > 0) {
+        const koVal = selected.map(v => v.split('/')[0]).join(', ');
+        const enVal = selected.map(v => v.split('/')[1] || v.split('/')[0]).join(', ');
+        // 한/영 위아래 병기
+        res += `📍 ${item.ko}: ${koVal}\n    ${item.en}: ${enVal}\n\n`;
+      }
+    });
+
+    // 요청사항: 제목 병기, 내용은 한국어만
+    res += `📝 요청사항 / Request:\n    ${userEtc}`;
+
+    // 복사 로직
+    const tempTextArea = document.createElement("textarea");
+    tempTextArea.value = res;
+    document.body.appendChild(tempTextArea);
+    tempTextArea.select();
+    try {
+      document.execCommand('copy');
+      alert("취향 분석 결과가 복사되었습니다!\n카카오톡 상담창에 '붙여넣기' 해주세요.");
+    } catch (err) {
+      console.error('복사 실패');
+    }
+    document.body.removeChild(tempTextArea);
+
+    window.location.href = KAKAO_CHAT_URL;
+  }
+</script>
+
+</body>
+</html>
